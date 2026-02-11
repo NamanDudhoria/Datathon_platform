@@ -1,224 +1,404 @@
-# Datathon Platform (Django)
+# Datathon Platform - How It Works
 
-Pure datathon platform: **one event** (7 February 2026, 9:00 AM–7:00 PM IST). No organiser role. **Signup starts immediately** once the event exists; **everything is team-based**: one notebook per team, one submission flow per team, and **teams collect flags** (when any member passes a flag, the team has it). Datasets release at 9:00 AM IST; event ends 7:00 PM IST. Secure, on‑campus Kaggle‑style setup.
+A Django-based datathon platform for **IIFT Kolkata Momentum 2026** — a single-day competition (7 February 2026, 9:00 AM–7:02 PM IST) where teams compete by completing 9 machine learning flags. This document explains **how the platform actually works** under the hood.
 
-## Quick start (local)
+---
 
-1. Create `.env` from `.env.example`.
-2. Start services:
+## 🎯 What This Platform Does
 
-```bash
-docker-compose up --build
+Teams sign up, download datasets at 9 AM IST, work in Google Colab/Jupyter notebooks, submit flag responses, get AI-scored feedback, and unlock flags. The platform tracks progress, enforces time windows, logs activity, and generates backups at 7 PM IST.
+
+---
+
+## 🏗️ Architecture Overview
+
+```
+┌─────────────┐
+│   Browser   │ ← Participants access the website
+└──────┬──────┘
+       │ HTTP/HTTPS
+       ▼
+┌─────────────────────────────────┐
+│      Nginx (Reverse Proxy)      │ ← SSL termination, static files
+└──────────────┬──────────────────┘
+               │
+       ┌───────┴───────┐
+       │               │
+       ▼               ▼
+┌─────────────┐  ┌─────────────┐
+│  Gunicorn  │  │  PostgreSQL │ ← Django app (workers) + Database
+│  (Django)  │  │             │
+└──────┬──────┘  └─────────────┘
+       │
+       ├─→ Groq API (LLM scoring)
+       ├─→ Gemini API (fallback LLM)
+       └─→ File system (datasets, notebooks)
 ```
 
-3. Create admin:
+**Tech Stack:**
+- **Backend**: Django 6.0 + Django REST Framework
+- **Database**: PostgreSQL (production) or SQLite (development)
+- **Web Server**: Nginx → Gunicorn (WSGI)
+- **AI Scoring**: Groq API (primary), Gemini API (fallback)
+- **Static Files**: WhiteNoise middleware
+- **Deployment**: EC2 (Ubuntu) with systemd, or Docker
 
-```bash
-docker-compose exec web python manage.py createsuperuser
+---
+
+## 🔄 How The Platform Works: Request Flow
+
+### 1. **User Authentication & Access Control**
+
+**Middleware Chain** (runs on every request):
+
+```
+Request → EventWindowMiddleware → IPAllowlistMiddleware → SessionAuditMiddleware → View
 ```
 
-### Local run without Docker
+**EventWindowMiddleware** (`access_control/middleware.py`):
+- Checks if platform is enabled (`PlatformSettings.platform_enabled`)
+- Verifies current time is within event window (9 AM–7:02 PM IST)
+- At 7:02 PM IST: auto-logouts everyone, redirects to `/event-ended/` (unless emergency unlock is enabled)
+- Caches platform settings and active event (30s TTL) to reduce DB queries
+- Logs access attempts (throttled: max 1 per user/path per 90 seconds)
 
-**Option A – SQLite (no PostgreSQL needed)**
+**IPAllowlistMiddleware**:
+- If `enforce_ip_allowlist` is enabled, checks if request IP is in allowed ranges (`IPRange` model)
+- Uses cached IP ranges (30s TTL)
 
-1. Create `.env` from `.env.example` and set:
-   ```
-   DB_ENGINE=django.db.backends.sqlite3
-   ```
-   (Comment out or remove the PostgreSQL `DB_NAME`/`DB_USER`/`DB_PASSWORD`/`DB_HOST` lines if you like; they are ignored when using SQLite.)
+**SessionAuditMiddleware** (`monitoring/middleware.py`):
+- Tracks user sessions (`SessionLog`) — throttled to once per session per 5 minutes
+- Records login IP and timestamp
 
-2. In the project directory with your venv activated:
-   ```bash
-   pip install -r requirements.txt
-   python manage.py migrate
-   python manage.py createsuperuser
-   python manage.py runserver
-   ```
-   The database file will be `db.sqlite3` in the project root.
+**Result**: Users can only access the platform during the event window, from allowed IPs, and all access is logged.
 
-**Option B – PostgreSQL on your machine**
+---
 
-1. Create `.env` from `.env.example`. Use `DB_HOST=localhost` (or leave unset).
-2. Create the database and user in PostgreSQL (as a superuser, e.g. `psql -U postgres`):
-   ```sql
-   CREATE USER datathon WITH PASSWORD 'datathon';
-   CREATE DATABASE datathon OWNER datathon;
-   GRANT ALL ON SCHEMA public TO datathon;
-   ```
-3. Run the same commands as in Option A (migrate, createsuperuser, runserver).
+### 2. **Team Signup & Notebook Management**
 
-If your PostgreSQL user or password differ, set `DB_USER` and `DB_PASSWORD` in `.env` to match.
+**Signup Flow** (`accounts/views.py`):
+1. User fills team signup form (team name, password, members)
+2. Creates `User` accounts for each member
+3. Creates `Team` and `TeamMembership` records
+4. Auto-generates a Jupyter notebook (`TeamNotebook`) via signal (`notebooks/signals.py`)
+5. Notebook is stored in `media/team_notebooks/team_{id}.ipynb`
 
-## Production deploy (Docker)
+**Notebook Access** (`core/views.py` → `code_page`):
+- Participants download their team notebook from `/code/`
+- They open it in **Google Colab** or **Jupyter** (local or hosted)
+- Code runs in Colab/Jupyter, not on the platform
+- Notebook includes starter cells that can load data from uploaded files or the platform API
 
-1. Create `.env.production` from `.env.production.example` and set real values.
-2. Build and run:
+**Why External Notebooks?**
+- No need to run Python code on the server (saves resources)
+- Participants get full Colab/Jupyter features (GPU, libraries, etc.)
+- Platform focuses on flag submission and scoring
 
-```bash
-docker-compose -f docker-compose.prod.yml up --build -d
+---
+
+### 3. **Dataset Release & Download**
+
+**Schedule** (`core/datathon_schedule.py`):
+- Datasets release at **9:00 AM IST** (`datasets_released()`)
+- Event ends at **7:02 PM IST** (`datathon_ended()`)
+
+**Dataset Page** (`core/views.py` → `dataset_list`):
+- Before 9 AM: Shows "Datasets release at 9:00 AM IST..."
+- After 9 AM: Lists `train.csv` and `transactions_datathon_ready.csv`
+- Download endpoint (`dataset_download`) serves files from `DATASET_DIR` (whitelisted filenames only)
+
+**Files**:
+- Stored in `dataset/` directory (not in git — too large)
+- Served directly by Django (or Nginx in production)
+- Participants download and upload to Colab/Jupyter
+
+---
+
+### 4. **Flag Submission & AI Scoring**
+
+**Flag System** (`flags/` app):
+
+**9 Flags** (defined in `flags/management/commands/create_datathon_flags.py`):
+1. **Problem Statement** — LLM-scored (must reference actual dataset columns)
+2. **Data Cleaning** — Schema validation (no missing values, numeric, min columns)
+3. **Baseline Signal** — Metric above random baseline
+4. **Transactional Gain** — Feature importance delta
+5. **Behavioral Heterogeneity** — Variance/dispersion check
+6. **Temporal Awareness** — Time-based metric comparison
+7. **Segment Sensitivity** — Segment-wise performance gap
+8. **Robustness** — Stability under perturbations
+9. **Key Insight** — Capstone: description + statistic
+
+**Submission Flow** (`flags/views.py` → `flag_submit`):
+
+```
+1. User submits JSON/text payload via POST /api/flags/<code>/submit/
+2. Create FlagSubmission record (status=PENDING)
+3. Acquire global lock (PostgreSQL advisory lock or threading.Lock)
+   → Only ONE AI evaluation runs at a time (prevents Groq rate limits)
+4. Call evaluate_flag() → AI scoring happens here
+5. Release lock
+6. Update submission with score/feedback
+7. If score ≥ 7.5: Create FlagProgress (team unlocks flag)
+8. If score > 8.5: Mark as PENDING (suspected, needs manual review)
+9. Return result to user
 ```
 
-3. Create admin:
+**AI Scoring** (`flags/validators.py`):
 
+**Dataset Context Loading** (`_get_dataset_context`):
+- Reads `train.csv` and `transactions_datathon_ready.csv` with pandas
+- Extracts: column names, dtypes, statistics, sample rows
+- Cached for 5 minutes (in-memory) to avoid re-reading large CSVs
+- Truncated to ~38K chars to fit Groq context limits
+
+**Programmatic Check** (`_check_dataset_specificity`):
+- Verifies submission mentions actual dataset column names
+- If no columns referenced → fails immediately (score 0.0)
+- Prevents generic/AI-generated answers from passing
+
+**LLM Scoring** (`_score_with_groq_try_all`):
+- Tries multiple Groq models in order (fallback chain)
+- Models: `llama-3.3-70b-versatile` (primary), then `llama-3.1-70b`, `llama-3.1-8b`, etc.
+- If Groq fails → tries Gemini API (if `GEMINI_API_KEY` is set)
+- Prompt includes: flag rubric, dataset context, validation questions, submission text
+- LLM returns: score (0–10) + feedback sentence
+- **Pass threshold**: 7.5 (configurable per flag via `min_score`)
+
+**Special Cases**:
+- **Score > 8.5**: Marked as PENDING, sent for manual review (suspected high score)
+- **Groq/Gemini fails**: Submission stays PENDING, message: "AI is still scoring; sent for manual review"
+- **No API keys**: Returns error, submission stays PENDING
+
+**Why Serialize AI Calls?**
+- Groq free tier has rate limits (requests per minute)
+- Multiple simultaneous requests → failures
+- Lock ensures one submission is scored at a time
+- Users see "Submitting… (please wait — only one submission is scored at a time)" until their turn
+
+---
+
+### 5. **Progress Tracking**
+
+**Progress Page** (`core/views.py` → `progress_flags`):
+- Shows: "X of 9 flags unlocked"
+- Lists achieved flags (any team member passing unlocks it for the team)
+- Uses `FlagProgress` model (one record per flag per participant)
+- Team progress = union of all team members' `FlagProgress` records
+
+**API** (`flags/views.py` → `progress_summary`):
+- `GET /api/flags/progress/` returns `achieved_count`, `total_flags`, `achieved_flags`
+- Frontend can refresh progress without page reload
+
+**Flags Page** (`core/views.py` → `flags_page`):
+- Shows all 9 flags with descriptions
+- Each flag has a submission form (text/JSON)
+- On load: fetches latest submission status per flag (`GET /api/flags/submissions/`)
+- Shows "Unlocked" badge if team has `FlagProgress` for that flag
+
+---
+
+### 6. **Admin Features**
+
+**Django Admin** (`/admin/`):
+- **Flag Submissions**: View all submissions, approve/reject manually
+- **Flag Progress**: See which teams unlocked which flags
+- **Access Logs**: View all access attempts (`AccessLog`)
+- **Session Logs**: Track user sessions (`SessionLog`)
+- **Focus Events**: Monitor tab switches (`FocusEvent` — logged but no lockout)
+- **Platform Settings**: Enable/disable platform, emergency unlock, IP allowlist
+
+**Manual Approval** (`flags/admin.py`):
+- Admins can approve PENDING submissions
+- Creates `FlagProgress` record (unlocks flag for team)
+- Useful for: high-score reviews (>8.5), Groq failures, edge cases
+
+---
+
+### 7. **Monitoring & Security**
+
+**Access Logging** (`access_control/models.py` → `AccessLog`):
+- Every authenticated request logs: user, IP, path, user agent, timestamp
+- Throttled: max 1 log per (user, path) per 90 seconds (prevents DB bloat)
+- Capped at 3000 entries in memory (cleared when exceeded)
+
+**Session Tracking** (`monitoring/models.py` → `SessionLog`):
+- Tracks user sessions: login IP, login time, session key
+- Throttled: max 1 record per session per 5 minutes
+
+**Focus/Tab Tracking** (`monitoring/models.py` → `FocusEvent`):
+- JavaScript in `base.html` sends focus/blur events to `/api/monitoring/focus/`
+- Records: page URL, page title, timestamp
+- **No lockout**: Tab switching is logged but doesn't block access (Colab/Jupyter workflow allowed)
+
+**IP Allowlist** (`access_control/models.py` → `IPRange`):
+- Admins can define CIDR ranges (e.g., `192.168.1.0/24`)
+- If `enforce_ip_allowlist` is enabled, only requests from allowed IPs are accepted
+- Useful for on-campus-only access
+
+---
+
+### 8. **Performance Optimizations**
+
+**Database** (`config/settings.py`):
+- `CONN_MAX_AGE = 60`: Reuse PostgreSQL connections (reduces latency)
+- `CONN_HEALTH_CHECKS = True`: Verify connections before use (prevents stale connection crashes)
+
+**Middleware Caching** (`access_control/middleware.py`):
+- Platform settings and active event cached for 30 seconds
+- Reduces DB queries from 2–3 per request to ~0 (after first request)
+- On DB error: returns last cached value (prevents crashes)
+
+**Throttle Dicts**:
+- `_ACCESS_LOG_LAST`: Capped at 3000 entries (prevents memory growth)
+- `_SESSION_AUDIT_LAST`: Capped at 2000 entries
+- Old entries cleared when limit exceeded
+
+**Dataset Context Cache** (`flags/validators.py`):
+- Dataset context cached for 5 minutes (in-memory)
+- Key includes file mtimes (invalidates if files change)
+- Avoids re-reading large CSVs on every flag submission
+
+---
+
+### 9. **7 PM IST Backup**
+
+**Management Command** (`notebooks/management/commands/generate_7pm_zips.py`):
+- Runs at 7:00 PM IST (via cron)
+- For each team: creates ZIP with:
+  - Both datasets (`train.csv`, `transactions_datathon_ready.csv`)
+  - Team notebook (`team_{id}.ipynb`)
+- Stores ZIP in `media/team_zips/`
+- Participants download from `/code/` page after 7 PM
+
+**Cron Setup**:
 ```bash
-docker-compose -f docker-compose.prod.yml exec web python manage.py createsuperuser
+0 19 * * * TZ=Asia/Kolkata /srv/datathon/.venv/bin/python /srv/datathon/manage.py generate_7pm_zips
 ```
 
-Notes:
-- Static files are served by WhiteNoise in the app container.
-- `entrypoint.sh` runs `migrate` and `collectstatic` on container start.
+---
 
-### Free-tier EC2 (e.g. t2.micro / t3.micro, 1 vCPU, 1 GB RAM)
+## 🚀 Deployment
 
-- **Gunicorn:** Use 1–2 workers (e.g. `GUNICORN_WORKERS=1` in env). More workers use more RAM.
-- **Notebook:** Code is run in **Google Colab or Jupyter** (local or hosted); there is no in-site cell execution.
-- **Swap:** If the instance is tight on memory, add a small swap file so the app doesn’t get killed under load.
+### EC2 Deployment (Current Setup)
 
-## Production deploy (without Docker)
+**Server**: Ubuntu 24.04 on EC2 (`ec2-54-167-121-94.compute-1.amazonaws.com`)
 
-On a Linux server (e.g. Ubuntu) with Python 3.11+, PostgreSQL, and Nginx:
+**Architecture**:
+```
+Nginx (port 80) → Gunicorn (127.0.0.1:8000) → Django → PostgreSQL
+```
 
-1. **Prerequisites**
-   - Python 3.11+ and `venv`
-   - PostgreSQL (local or remote)
-   - Nginx (or another reverse proxy) for SSL and proxying to Gunicorn
+**Process**:
+1. Code synced to `/home/ubuntu/datathon-app/` via SCP
+2. Copied to `/srv/datathon/`
+3. `collectstatic` runs
+4. `systemctl restart datathon` (Gunicorn service)
+5. Nginx reloads config
 
-2. **Database**
-   - Create DB and user, e.g.:
-     ```sql
-     CREATE DATABASE datathon;
-     CREATE USER datathon WITH PASSWORD 'your-password';
-     ALTER ROLE datathon SET client_encoding TO 'utf8';
-     GRANT ALL PRIVILEGES ON DATABASE datathon TO datathon;
-     GRANT ALL ON SCHEMA public TO datathon;
-     ```
+**Gunicorn Service** (`deploy/datathon.service`):
+- Runs as `ubuntu` user
+- 1–2 workers (depending on RAM)
+- Timeout: 120 seconds (allows queued flag submissions)
+- Auto-restarts on crash
 
-3. **App directory**
-   ```bash
-   cd /srv/datathon   # or your chosen path
-   git clone <your-repo> .
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
+**See**: `deploy/EC2_MAKE_LIVE.md` for full setup instructions.
 
-4. **Environment**
-   - Copy `.env.production.example` to `.env` (or set env vars another way).
-   - Set: `DJANGO_SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DB_HOST` (e.g. `localhost` or your DB server), `DB_PASSWORD`, and other production values.
+---
 
-5. **Migrate and static**
-   ```bash
-   python manage.py migrate --noinput
-   python manage.py collectstatic --noinput
-   mkdir -p media/team_notebooks media/team_zips
-   python manage.py createsuperuser
-   ```
+## 📁 Project Structure
 
-6. **Run the app**
-   - With Gunicorn directly (for testing):
-     ```bash
-     gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --timeout 120
-     ```
-   - For production, run Gunicorn under systemd (see `deploy/datathon.service`).
+```
+Datathon_website/
+├── accounts/          # User signup, team creation
+├── access_control/   # IP allowlist, event window middleware
+├── core/             # Main views, templates, platform settings
+├── datasets/         # Dataset models (not used much)
+├── events/           # Event model, ensure_datathon_event command
+├── flags/            # Flag system, AI scoring, validators
+├── leaderboard/      # Leaderboard (if implemented)
+├── monitoring/       # Session logs, focus events
+├── notebooks/        # Team notebook generation, 7 PM ZIPs
+├── submissions/      # Submission models (legacy?)
+├── config/           # Django settings, URLs, WSGI
+├── dataset/          # Actual CSV files (not in git)
+├── deploy/           # Deployment configs (systemd, nginx)
+└── media/            # Team notebooks, ZIPs (generated)
+```
 
-7. **Nginx**
-   - Put SSL on Nginx and proxy to `127.0.0.1:8000`. Example config is in `deploy/nginx-datathon.conf`.
+---
 
-8. **7 PM IST backup**
-   - Add a cron job (run as the same user that runs the app):
-     ```bash
-     0 19 * * * TZ=Asia/Kolkata /srv/datathon/.venv/bin/python /srv/datathon/manage.py generate_7pm_zips
-     ```
+## 🔧 Key Configuration
 
-Static and media are served by WhiteNoise and the app; for high traffic you can have Nginx serve `/static/` and `/media/` directly.
+**Environment Variables** (`.env`):
+- `GROQ_API_KEY`: Required for AI flag scoring (free at https://console.groq.com)
+- `GEMINI_API_KEY`: Optional fallback for LLM scoring
+- `DATASET_DIR`: Path to dataset CSV files (default: `dataset/`)
+- `DATASET_SCORING_SAMPLE_ROWS`: Max rows for LLM context (default: 800)
+- `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`: Database config
+- `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`: Security settings
 
-## Datathon schedule (single event)
+**Platform Settings** (Django Admin → Core → Platform Settings):
+- `platform_enabled`: Master on/off switch
+- `emergency_unlock`: Bypass 7:02 PM lock
+- `enforce_ip_allowlist`: Enable IP filtering
+- `max_tab_switches`: Not enforced (logged only)
 
-This is a **pure datathon platform** with **one event**:
+---
 
-- **Datathon**: 7 February 2026
-  - **Dataset release**: 9:00 AM IST (datasets become available at `/datasets/` and for download)
-  - **End**: 7:00 PM IST — 7 PM IST backup ZIP is generated; **all users are auto-logged out and the platform is locked** (no one can log in or re-enter until an admin enables **Emergency unlock** in Platform settings).
+## 🎓 How Participants Use It
 
-There is no organiser role; the platform is self-service. **Team signup is open as soon as the event exists** (run `ensure_datathon_event`). One notebook per team; submissions and flag progress are per team.
+1. **Sign up** → Create team, add members
+2. **Download notebook** → `/code/` page, open in Colab/Jupyter
+3. **Wait for 9 AM** → Datasets release
+4. **Download datasets** → `/datasets/` page
+5. **Work in notebook** → Code, analyze, model
+6. **Submit flags** → `/flags/` page, paste JSON/text, get scored
+7. **Check progress** → `/progress/` page, see unlocked flags
+8. **At 7 PM** → Platform locks, download backup ZIP
 
-## Core controls
+---
 
-- Global enable/disable + emergency unlock: `core.PlatformSettings`
-- Single event: `events.Event` (slug `datathon`; created by `ensure_datathon_event`)
-- Dataset release time: `core.datathon_schedule` (9:00 AM IST 7 Feb 2026)
-- IP allowlist: `access_control.IPRange`
-- Flags and validation rules: `flags.Flag`
-- **No tab-switch lockout**: Focus events are logged only; there is no lock or warning for switching tabs (Colab/Jupyter workflow is allowed).
+## 🐛 Troubleshooting
 
-## Datasets and team notebooks
+**Flag scoring fails**:
+- Check `GROQ_API_KEY` is set
+- Check server logs: `sudo journalctl -u datathon -n 200`
+- Check submission feedback in Django Admin (shows actual error)
+- Verify dataset files exist in `DATASET_DIR`
 
-- **Datasets for everyone**: The two competition files in `dataset/` (`train.csv`, `transactions_datathon_ready.csv`) are listed and downloadable at **/datasets/** for all logged-in participants **from 9:00 AM IST on 7 February 2026** (before that, the page shows “Datasets release at 9:00 AM IST on 7 February 2026”).
-- **Team notebook**: Each team has one `.ipynb` notebook. It is created automatically when a team is created (or on first access for existing teams). Participants download it from **Participant App** → “Download team notebook”.
-- **7 PM IST backup ZIP**: At 7:00 PM IST, run the management command to generate a ZIP per team (both datasets + that team’s notebook). Participants can download it from **Participant App** → “Download 7 PM IST backup”.
+**Website is slow**:
+- Check Gunicorn workers: `sudo systemctl status datathon`
+- Increase workers if RAM allows (edit `datathon.service`)
+- Enable Nginx gzip (see `deploy/EC2_MAKE_LIVE.md`)
+- Check DB connection health (`CONN_HEALTH_CHECKS = True`)
 
-  Schedule with cron (e.g. inside the web container or a worker):
+**Can't push to GitHub**:
+- Large files (`*.csv`, `*.pdf`) are in `.gitignore` but may be in git history
+- See `REMOVE_LARGE_FILES.md` for cleanup steps
 
-  ```bash
-  0 19 * * * TZ=Asia/Kolkata python /app/manage.py generate_7pm_zips
-  ```
+---
 
-  Or run manually: `python manage.py generate_7pm_zips`
-- **Notebook: Colab or Jupyter**. Participants download the team notebook and open it in **Google Colab or Jupyter** (local or hosted; no in-website notebook). Code runs in either environment. The `.ipynb` is available for download and is included in the 7 PM ZIP. **In Colab or Jupyter, everything works as usual:** `pip install`, all standard imports (pandas, numpy, sklearn, matplotlib, requests, etc.), and the starter cell loads data from files uploaded to Colab (`/content/`) or from the platform API if `PLATFORM_URL` is set.
+## 📚 Additional Resources
 
-## Flags (9 evaluation criteria)
+- **Deployment**: `deploy/EC2_MAKE_LIVE.md`
+- **Push to EC2**: `deploy/PUSH_TO_EC2.md`
+- **Flag Details**: `flags/management/commands/create_datathon_flags.py`
+- **AI Scoring**: `flags/validators.py`
 
-The platform supports nine automatable flags. Participants submit JSON (or code artifacts) per flag; the backend evaluates and records pass/fail.
+---
 
-1. **Problem Statement** (`problem_statement`) — LLM-scored (Gemini, with Groq free-tier fallback). Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` in env. Pass if score ≥ 6.
-2. **Data Cleaning** (`data_cleaning`) — Schema check: no missing values, all numeric, min columns.
-3. **Baseline Signal** (`baseline_signal`) — Metric (auc/rmse/f1) above random baseline + ε.
-4. **Transactional Gain** (`transactional_gain`) — Delta (with − without transactions) ≥ threshold.
-5. **Behavioral Heterogeneity** (`behavioral_heterogeneity`) — Dispersion (e.g. std) of per-user stats above minimum.
-6. **Temporal Awareness** (`temporal_awareness`) — |recent − older| metric ≥ δ.
-7. **Segment Sensitivity** (`segment_sensitivity`) — Segment metric gap ≥ δ.
-8. **Robustness** (`robustness`) — Degradation (original − perturbed) ≤ tolerance.
-9. **Key Insight** (`key_insight`) — Capstone: description + statistic + verification columns.
+## 📝 License & Credits
 
-**Setup**
+Built for **IIFT Kolkata Momentum 2026**. Platform code is proprietary.
 
-- Run once to create the single Datathon event (7 Feb 2026, 9:00 AM–7:00 PM IST):  
-  `python manage.py ensure_datathon_event`
-- Then create the nine flags:  
-  `python manage.py create_datathon_flags`
-- Optional: set `GEMINI_API_KEY` and/or `GROQ_API_KEY` (free at https://console.groq.com) in `.env` for LLM scoring. If Gemini fails (e.g. quota), Groq is used automatically.
+**Technologies Used**:
+- Django 6.0
+- PostgreSQL
+- Groq API (LLM scoring)
+- Google Colab / Jupyter (external execution)
+- Nginx + Gunicorn (production server)
 
-**API** (authenticated)
+---
 
-- `GET /api/flags/` — List flags for the active event (with achieved status).
-- `POST /api/flags/<code>/submit/` — Submit payload; returns `passed`, `score`, `feedback`.
-- `GET /api/flags/submissions/` — My submissions (all or filter by `?code=...`).
-
-Thresholds and options are stored in each `Flag.config` (editable in Django admin).
-
-## Execution model
-
-Code runs in **Google Colab or Jupyter** (local or hosted). Participants download the team notebook and open it in their chosen environment; there is no in-site code execution.
-
-## Network restrictions: your internet + Colab/Jupyter + docs only
-
-If you enforce on **your internet** so that (1) your website is only reachable from your network and (2) participant devices can only access your site, Colab/Jupyter, and documentation sites, **LLM APIs (Gemini, Groq, or Grok) will still work** for flag scoring.
-
-Reason: **Flag scoring calls the LLM from your server**, not from the participant’s browser. The participant only talks to your site; your Django app then calls Gemini/Groq (and optionally Grok) from the **server**. So:
-
-- **Restrict participant traffic** (e.g. Squid proxy, firewall) to: your site, `colab.research.google.com` (if using Colab), and doc sites (e.g. `*.python.org`, `pandas.pydata.org`, etc.). If participants use local Jupyter, no additional network access is needed. No need to allow participant access to any LLM API domain.
-- **Server outbound**: The machine running Django (e.g. EC2 or your server) must be able to reach the LLM APIs. If that machine has normal outbound internet, nothing else is needed. If you also restrict **outbound** from the server, allowlist at least:
-  - **Gemini**: `generativelanguage.googleapis.com` (and possibly other `*.googleapis.com` if needed)
-  - **Groq**: `api.groq.com`
-  - **Grok (xAI)** (if you add it later): `api.x.ai`
-
-So: lock down participant access to your site + Colab/Jupyter + docs; keep (or allowlist) server → LLM API access, and Groq/Gemini (and Grok when you use it) will work.
-
-## AWS free‑tier plan (high‑level)
-
-- `EC2 t3.micro` (app + worker) or `ECS Fargate` with strict limits
-- `RDS PostgreSQL` free‑tier (or single EC2 Postgres for dev)
-- `S3` for datasets and logs
-- `CloudWatch` for audit log export
-- `Security Group` restricted to campus IP ranges
-- `AWS Budgets` to enforce free‑tier guardrails
+For setup instructions, see the original README sections above or `deploy/EC2_MAKE_LIVE.md`.
