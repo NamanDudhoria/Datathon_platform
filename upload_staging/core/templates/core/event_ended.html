@@ -1,0 +1,13 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Datathon ended</h1>
+      <p>The datathon has ended (7:00 PM IST). The platform is now locked.</p>
+    </div>
+    <div class="alert" style="background: rgba(239, 68, 68, 0.12); border-color: var(--error); color: #f87171;">
+      <strong>Access is closed.</strong> All users have been logged out. No one can log in or re-enter until the platform is reopened by an administrator.
+    </div>
+    <p style="color: var(--text-muted); font-size: 0.9em;">To reopen, use <strong>Emergency unlock</strong> in Django admin (Platform settings).</p>
+  </div>
+{% endblock %}

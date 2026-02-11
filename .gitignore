@@ -1,0 +1,22 @@
+.venv/
+.env
+.env.production
+__pycache__/
+*.pyc
+db.sqlite3
+*.log
+*.egg-info/
+dist/
+build/
+staticfiles/
+
+# Large data files (exceed GitHub limits)
+**/dataset/transactions_datathon_ready.csv
+**/datathon_data/transactions_data.csv
+**/core/static/core/pdfs/Hands-On_Machine_Learning_with_Scikit-Learn-Keras-and-TensorFlow-2nd-Edition-Aurelien-Geron.pdf
+**/deploy-bundle/dataset/transactions_datathon_ready.csv
+**/deploy-bundle/datathon_data/transactions_data.csv
+**/deploy-bundle/core/static/core/pdfs/Hands-On_Machine_Learning_with_Scikit-Learn-Keras-and-TensorFlow-2nd-Edition-Aurelien-Geron.pdf
+**/upload_staging/dataset/transactions_datathon_ready.csv
+**/upload_staging/datathon_data/transactions_data.csv
+**/upload_staging/core/static/core/pdfs/Hands-On_Machine_Learning_with_Scikit-Learn-Keras-and-TensorFlow-2nd-Edition-Aurelien-Geron.pdf

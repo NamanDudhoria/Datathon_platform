@@ -1,0 +1,144 @@
+{% extends "core/base.html" %}
+{% block title %}Momentum 2026 – Datathon | IIFT Kolkata{% endblock %}
+{% block main_attrs %}{% endblock %}
+
+{% block content %}
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container">
+      <p class="eyebrow">Momentum 2026 – Datathon</p>
+      <h1>Data. Story. Strategy.</h1>
+      <p class="tagline">An applied data science & economics challenge</p>
+      <p class="sub">Solve real-world problems using real data — not toy datasets, not textbook questions.</p>
+      <div class="meta">
+        <span>📍 IIFT Kolkata</span>
+        <span>🗓 7–8 February 2026</span>
+      </div>
+      <p class="one-liner">An end-to-end, flag-based datathon testing data understanding, modeling skill, and economic reasoning under time pressure.</p>
+    </div>
+  </section>
+
+  <!-- WHAT IS THE DATATHON -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>🧠 What is the Datathon?</h2>
+        <p>Not just a model. The entire journey.</p>
+      </div>
+      <div class="section-body">
+        <p>The Momentum Datathon is a two-day applied data science challenge where teams work through the full machine learning lifecycle — from framing the problem to extracting insights and validating decisions.</p>
+        <p><strong style="color: var(--text);">This is not about leaderboard chasing.</strong><br>It's about thinking like a data scientist in the real world.</p>
+        <p><strong style="color: var(--text);">What makes it different:</strong></p>
+        <ul>
+          <li>Realistic, multi-table datasets</li>
+          <li>No fixed “correct” answer</li>
+          <li>Flag-based progression instead of rank-only scoring</li>
+          <li>Focus on understanding, not just accuracy</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- FLAG-BASED CHALLENGE -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>🏁 Flag-based challenge system</h2>
+        <p>Progress by thinking, not by memorizing APIs</p>
+      </div>
+      <div class="section-body">
+        <p>Teams unlock 9 flags, each representing a critical stage of the ML & data science process.</p>
+        <p><strong style="color: var(--text);">Flags are:</strong></p>
+        <ul>
+          <li>Automatically evaluated</li>
+          <li>Model-agnostic</li>
+          <li>Designed to reward clarity, insight, and robustness</li>
+        </ul>
+        <p>You can unlock flags in any order, but all flags must be collected to qualify for the final round.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW EVALUATED -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>🧩 How you'll be evaluated</h2>
+      </div>
+      <div class="section-body">
+        <p>You will be evaluated on:</p>
+        <ul>
+          <li>Data understanding</li>
+          <li>Statistical reasoning</li>
+          <li>Modeling logic</li>
+          <li>Quality of insights</li>
+          <li>Clarity of explanation</li>
+        </ul>
+        <p>Top teams advance to a final presentation round, evaluated by an expert panel.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- EVENT FORMAT -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>🕒 Event format</h2>
+      </div>
+      <div class="section-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>🗓 Day 1</h3>
+            <p style="margin:0; color: var(--text-muted);">Dataset release · Exploration · Modeling · Flag collection</p>
+          </div>
+          <div class="card">
+            <h3>🗓 Day 2</h3>
+            <p style="margin:0; color: var(--text-muted);">Advanced analysis · Insight extraction · Final submissions · Presentations</p>
+          </div>
+        </div>
+        <p style="margin-top: 1.5rem;">All work is done on-site on the competition platform to ensure fairness.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT MOMENTUM -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>🏫 About Momentum</h2>
+      </div>
+      <div class="section-body">
+        <p>Momentum is an Applied Economics event hosted by <strong style="color: var(--text);">Indian Institute of Foreign Trade (IIFT), Kolkata.</strong></p>
+        <p>It brings together:</p>
+        <span class="pill">Data</span>
+        <span class="pill">Economics</span>
+        <span class="pill">Strategy</span>
+        <span class="pill">Communication</span>
+        <p style="margin-top: 1rem;">Through three flagship components:</p>
+        <ul>
+          <li>Datathon</li>
+          <li>Panel Discussion</li>
+          <li>Newsroom</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA + Platform links (for logged-in) -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>🔻 Get started</h2>
+        <p>Ready to test how you think with data?</p>
+      </div>
+      <div class="section-body">
+        <div class="grid-2">
+          <a href="/flags/" class="card"><h3>Flags</h3><p style="margin:0;">View the 9 flags and submit your responses.</p></a>
+          <a href="/progress/" class="card"><h3>Progress</h3><p style="margin:0;">Track which flags your team has unlocked.</p></a>
+          <a href="/datasets/" class="card"><h3>Datasets</h3><p style="margin:0;">Download competition data (after release time).</p></a>
+          <a href="/code/" class="card"><h3>Code</h3><p style="margin:0;">Open Google Colab or Jupyter to write and run code.</p></a>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

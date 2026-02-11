@@ -1,0 +1,32 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Code</h1>
+      <p>Use Google Colab or Jupyter (local or hosted) to write and run your code.</p>
+    </div>
+    <div class="alert alert-warning"><strong>No ChatGPT or other AI assistants.</strong> Use only this platform, Google Colab, or Jupyter.</div>
+    <div id="code-root">
+      <p id="team-status" style="color: var(--text-muted);">Loading…</p>
+      <div id="code-actions" style="display:none; margin: 1.5rem 0;">
+        <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Google Colab</a>
+        <p style="margin-top: 1rem; color: var(--text-muted);">Run and edit in Colab or Jupyter; return here for <a href="/flags/">Flags</a> and <a href="/progress/">Progress</a>.</p>
+        <p style="margin-top: 0.5rem; font-size: 0.9em; color: var(--text-muted);"><strong>Note:</strong> You can use either Google Colab (cloud) or Jupyter/JupyterLab (local or hosted). Download your team notebook and datasets from this site, then open them in your chosen environment.</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function() {
+      function api(path, opts) {
+        return fetch('/api' + path, Object.assign({ credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } }, opts)).then(r => r.json().catch(() => ({})));
+      }
+      var statusEl = document.getElementById('team-status');
+      var actionsEl = document.getElementById('code-actions');
+      api('/team/current/').then(function(data) {
+        if (data.detail) { statusEl.textContent = data.detail; return; }
+        statusEl.textContent = 'Team: ' + (data.name || '') + ' (' + (data.event_name || '') + ')';
+        actionsEl.style.display = 'block';
+      });
+    })();
+  </script>
+{% endblock %}

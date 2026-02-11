@@ -1,0 +1,49 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container" style="max-width: 480px;">
+    <div class="page-head">
+      <h1>Register your team</h1>
+      <p>Momentum 2026 – IIFT Kolkata. Sign up as a team of 4 with one shared password. All four members sign in with their email and this team password.</p>
+    </div>
+    {% if error %}<div class="alert" style="background: rgba(239, 68, 68, 0.12); border-color: var(--error); color: #f87171;">{{ error }}</div>{% endif %}
+    {% if form.non_field_errors %}<ul class="form-error">{{ form.non_field_errors }}</ul>{% endif %}
+    <div class="card">
+      <form method="post" class="signup-form">
+        {% csrf_token %}
+        <p>
+          <label for="id_team_name">Team name</label>
+          {{ form.team_name }}
+          {{ form.team_name.errors }}
+        </p>
+        <p>
+          <label for="id_member1_email">Member 1 email</label>
+          {{ form.member1_email }}
+          {{ form.member1_email.errors }}
+        </p>
+        <p>
+          <label for="id_member2_email">Member 2 email</label>
+          {{ form.member2_email }}
+          {{ form.member2_email.errors }}
+        </p>
+        <p>
+          <label for="id_member3_email">Member 3 email</label>
+          {{ form.member3_email }}
+          {{ form.member3_email.errors }}
+        </p>
+        <p>
+          <label for="id_member4_email">Member 4 email</label>
+          {{ form.member4_email }}
+          {{ form.member4_email.errors }}
+        </p>
+        <p>
+          <label for="id_team_password">Team password (all 4 members use this to sign in)</label>
+          {{ form.team_password }}
+          {{ form.team_password.errors }}
+          <span class="help">{{ form.team_password.help_text }}</span>
+        </p>
+        <p><button type="submit" class="btn btn-primary" style="width: 100%;">Register team</button></p>
+      </form>
+    </div>
+    <p class="auth-cta"><a href="{% url 'login' %}">Already have an account? Sign in</a></p>
+  </div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Progress</h1>
+      <p>Flag progress for your team. When any team member passes a flag, the team collects it.</p>
+    </div>
+
+    <div class="card" style="max-width: 28rem;">
+      <p class="score" style="font-size: 1.1rem; margin-bottom: 0.75rem;">You have unlocked <strong style="color: var(--text);">{{ achieved_count|default:0 }}</strong> of <strong style="color: var(--text);">{{ total_flags|default:9 }}</strong> flags.</p>
+      {% if achieved_codes %}
+      <ul class="unlocked-list" style="list-style: none; padding: 0; margin: 0;">
+        {% for code in achieved_codes %}
+        <li style="margin: 0.4em 0; display: flex; align-items: center; gap: 0.5em;">
+          <span class="flag-badge">{{ code }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p style="color: var(--text-muted); margin: 0;">No flags unlocked yet. Complete tasks and submit from the <a href="/flags/">Flags</a> page.</p>
+      {% endif %}
+    </div>
+
+    <p class="page-cta" style="margin-top: 2rem;"><a href="/flags/">View all flags →</a> <a href="/code/">Code (Colab/Jupyter)</a></p>
+  </div>
+{% endblock %}

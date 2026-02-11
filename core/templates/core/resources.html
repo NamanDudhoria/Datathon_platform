@@ -1,0 +1,103 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Resources</h1>
+      <p>Cheat sheets and official documentation for the datathon.</p>
+    </div>
+
+    <section class="resource-section card">
+      <h3>Cheat Sheets (PDF)</h3>
+      <ul>
+        <li><a href="{% static 'core/pdfs/main_notes.pdf' %}" target="_blank" rel="noopener">Main Notes (PDF)</a></li>
+        <li><a href="{% static 'core/pdfs/python-cheatsheets.pdf' %}" target="_blank" rel="noopener">Python Cheat Sheets (PDF)</a></li>
+        <li><a href="{% static 'core/pdfs/Hands-On_Machine_Learning_with_Scikit-Learn-Keras-and-TensorFlow-2nd-Edition-Aurelien-Geron.pdf' %}" target="_blank" rel="noopener">Hands-On ML (PDF)</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Core Data & Numerics</h3>
+      <ul>
+        <li><a href="https://numpy.org/doc/" target="_blank" rel="noopener">NumPy Documentation</a></li>
+        <li><a href="https://pandas.pydata.org/docs/" target="_blank" rel="noopener">pandas Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Visualization & EDA</h3>
+      <ul>
+        <li><a href="https://matplotlib.org/stable/" target="_blank" rel="noopener">Matplotlib Documentation</a></li>
+        <li><a href="https://seaborn.pydata.org/" target="_blank" rel="noopener">Seaborn Documentation</a></li>
+        <li><a href="https://plotly.com/python/" target="_blank" rel="noopener">Plotly Python Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Classical Machine Learning</h3>
+      <ul>
+        <li><a href="https://scikit-learn.org/stable/documentation.html" target="_blank" rel="noopener">scikit-learn Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Gradient Boosting (Optional)</h3>
+      <ul>
+        <li><a href="https://xgboost.readthedocs.io/" target="_blank" rel="noopener">XGBoost Documentation</a></li>
+        <li><a href="https://lightgbm.readthedocs.io/" target="_blank" rel="noopener">LightGBM Documentation</a></li>
+        <li><a href="https://catboost.ai/en/docs/" target="_blank" rel="noopener">CatBoost Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Statistics & Time Series</h3>
+      <ul>
+        <li><a href="https://docs.scipy.org/doc/scipy/" target="_blank" rel="noopener">SciPy Documentation</a></li>
+        <li><a href="https://www.statsmodels.org/stable/" target="_blank" rel="noopener">statsmodels Documentation</a></li>
+        <li><a href="https://tsfresh.readthedocs.io/" target="_blank" rel="noopener">tsfresh Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Imbalanced Data Handling</h3>
+      <ul>
+        <li><a href="https://imbalanced-learn.org/stable/" target="_blank" rel="noopener">imbalanced-learn Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Model Explainability</h3>
+      <ul>
+        <li><a href="https://shap.readthedocs.io/" target="_blank" rel="noopener">SHAP Documentation</a></li>
+        <li><a href="https://lime-ml.readthedocs.io/" target="_blank" rel="noopener">LIME Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Deep Learning (Optional)</h3>
+      <ul>
+        <li><a href="https://pytorch.org/docs/stable/" target="_blank" rel="noopener">PyTorch Documentation</a></li>
+        <li><a href="https://www.tensorflow.org/api_docs" target="_blank" rel="noopener">TensorFlow Documentation</a></li>
+        <li><a href="https://keras.io/api/" target="_blank" rel="noopener">Keras Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Utilities & Workflow</h3>
+      <ul>
+        <li><a href="https://joblib.readthedocs.io/" target="_blank" rel="noopener">joblib Documentation</a></li>
+        <li><a href="https://tqdm.github.io/" target="_blank" rel="noopener">tqdm Documentation</a></li>
+        <li><a href="https://docs.python.org/3/library/argparse.html" target="_blank" rel="noopener">argparse Documentation</a></li>
+      </ul>
+    </section>
+
+    <section class="resource-section">
+      <h3>Notebook Environment</h3>
+      <ul>
+        <li><a href="https://jupyter.org/documentation" target="_blank" rel="noopener">Jupyter Notebook Documentation</a></li>
+        <li><a href="https://ipython.readthedocs.io/" target="_blank" rel="noopener">IPython Documentation</a></li>
+      </ul>
+    </section>
+  </div>
+{% endblock %}

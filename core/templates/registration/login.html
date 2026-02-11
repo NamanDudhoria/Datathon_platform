@@ -1,0 +1,28 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container" style="max-width: 420px;">
+    <div class="page-head">
+      <h1>Sign in</h1>
+      <p>Momentum 2026 – Datathon · IIFT Kolkata. Sign in with your email and team password.</p>
+    </div>
+    <div class="card">
+      <form method="post">
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <div class="form-row">
+          <label for="id_username">Email</label>
+          <input type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}" required placeholder="your@email.com" autocomplete="username">
+          {{ form.username.errors }}
+        </div>
+        <div class="form-row">
+          <label for="id_password">Password</label>
+          <input type="password" name="password" id="id_password" required autocomplete="current-password">
+          {{ form.password.errors }}
+        </div>
+        {% if form.non_field_errors %}<ul class="form-error">{{ form.non_field_errors }}</ul>{% endif %}
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">Sign in</button>
+      </form>
+    </div>
+    <p class="auth-cta"><a href="{% url 'signup' %}">Register a team (4 members, one password)</a></p>
+  </div>
+{% endblock %}

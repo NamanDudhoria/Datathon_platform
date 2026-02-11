@@ -1,0 +1,61 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Progress</h1>
+      <p>Flag progress for your team. When any team member passes a flag, the team collects it.</p>
+    </div>
+
+    <div class="card" style="max-width: 28rem;">
+      <p class="score" style="font-size: 1.1rem; margin-bottom: 0.75rem;">You have unlocked <strong id="progress-achieved" style="color: var(--text);">{{ achieved_count|default:0 }}</strong> of <strong id="progress-total" style="color: var(--text);">{{ total_flags|default:0 }}</strong> flags. <button type="button" id="progress-refresh-btn" class="btn btn-primary" style="margin-left: 0.5rem; padding: 0.25rem 0.5rem; font-size: 0.9rem;">Refresh</button></p>
+      <div id="progress-list">
+        {% if achieved_flags %}
+        <ul class="unlocked-list" style="list-style: none; padding: 0; margin: 0;">
+          {% for f in achieved_flags %}
+          <li style="margin: 0.4em 0; display: flex; align-items: center; gap: 0.5em;">
+            <span class="flag-badge">Flag {{ f.order }}: {{ f.name }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p style="color: var(--text-muted); margin: 0;">No flags unlocked yet. Complete tasks and submit from the <a href="/flags/">Flags</a> page.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <p class="page-cta" style="margin-top: 2rem;"><a href="/flags/">View all flags →</a> <a href="/code/">Code (Colab/Jupyter)</a></p>
+  </div>
+  <script>
+  (function() {
+    var btn = document.getElementById('progress-refresh-btn');
+    var achievedEl = document.getElementById('progress-achieved');
+    var totalEl = document.getElementById('progress-total');
+    var listEl = document.getElementById('progress-list');
+    if (!btn || !achievedEl || !totalEl || !listEl) return;
+    function updateProgress() {
+      btn.disabled = true;
+      btn.textContent = 'Updating…';
+      fetch('/api/flags/progress/', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          achievedEl.textContent = data.achieved_count != null ? data.achieved_count : 0;
+          totalEl.textContent = data.total_flags != null ? data.total_flags : 0;
+          if (data.achieved_flags && data.achieved_flags.length) {
+            listEl.innerHTML = '<ul class="unlocked-list" style="list-style: none; padding: 0; margin: 0;">' +
+              data.achieved_flags.map(function(f) {
+                return '<li style="margin: 0.4em 0; display: flex; align-items: center; gap: 0.5em;"><span class="flag-badge">Flag ' + (f.order || '') + ': ' + (f.name || '').replace(/</g, '&lt;') + '</span></li>';
+              }).join('') + '</ul>';
+          } else {
+            listEl.innerHTML = '<p style="color: var(--text-muted); margin: 0;">No flags unlocked yet. Complete tasks and submit from the <a href="/flags/">Flags</a> page.</p>';
+          }
+        })
+        .catch(function() {})
+        .then(function() {
+          btn.disabled = false;
+          btn.textContent = 'Refresh';
+        });
+    }
+    btn.addEventListener('click', updateProgress);
+  })();
+  </script>
+{% endblock %}

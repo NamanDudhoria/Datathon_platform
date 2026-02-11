@@ -1,0 +1,108 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Flags</h1>
+      <p>Unlock flags by completing each step. Each flag has its own submission below.</p>
+    </div>
+    <div class="alert alert-warning"><strong>No ChatGPT or other AI assistants.</strong> Use only this platform, Google Colab, or Jupyter.</div>
+
+    <div class="flags-list">
+      {% for f in flags %}
+      <article class="flag-card" data-flag="{{ f.code }}">
+        <div class="flag-header">
+          <h3>🚩 Flag {{ f.order }}: {{ f.name }}</h3>
+          {% if f.achieved %}<span class="flag-badge">Unlocked</span>{% endif %}
+        </div>
+        <p class="flag-desc"><strong>What you submit</strong>: {{ f.description }}</p>
+
+        {% if f.achieved %}
+        <p class="flag-cleared-msg">Flag unlocked. No further submission needed.</p>
+        {% else %}
+        <div class="flag-cleared-msg js-after-pass" style="display:none;">Flag unlocked. No further submission needed.</div>
+        <form class="flag-submit-form" data-flag="{{ f.code }}" action="#" method="post">
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="payload-{{ f.code }}">Your submission for this flag (text or JSON)</label>
+            <textarea id="payload-{{ f.code }}" name="payload" rows="4" placeholder="Paste your response, summary, or JSON (e.g. {\"text\": \"...\"})"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-submit">Submit for this flag</button>
+          <p class="retry-note">You can retry as many times as needed until the flag is cleared.</p>
+          <div class="submit-result" id="result-{{ f.code }}" aria-live="polite"></div>
+        </form>
+        {% endif %}
+      </article>
+      {% empty %}
+      <p>No flags configured for the active event.</p>
+      {% endfor %}
+    </div>
+
+    <p class="page-cta"><a href="/progress/">View your progress →</a> <a href="/code/">Code (Colab/Jupyter)</a></p>
+  </div>
+
+  <script>
+    (function() {
+      function getCookie(name) {
+        const v = document.cookie.match('(?:^|;)\\s*' + name + '=([^;]*)');
+        return v ? v.pop() : '';
+      }
+      const csrf = getCookie('csrftoken');
+      document.querySelectorAll('.flag-submit-form').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+          e.preventDefault();
+          const code = form.dataset.flag;
+          const ta = form.querySelector('textarea[name="payload"]');
+          const resultEl = document.getElementById('result-' + code);
+          const btn = form.querySelector('button[type="submit"]');
+          if (!ta || !resultEl) return;
+          let payload = {};
+          const raw = (ta.value || '').trim();
+          if (raw.startsWith('{')) {
+            try { payload = JSON.parse(raw); } catch (err) { payload = { text: raw }; }
+          } else {
+            payload = { text: raw };
+          }
+          resultEl.textContent = 'Submitting…';
+          resultEl.className = 'submit-result';
+          btn.disabled = true;
+          fetch('/api/flags/' + encodeURIComponent(code) + '/submit/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify(payload),
+          })
+            .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
+            .then(function(res) {
+              btn.disabled = false;
+              if (res.ok && res.data) {
+                const d = res.data;
+                resultEl.textContent = (d.passed ? '✓ Passed' : '✗ Not passed') + (d.score != null ? ' — Score: ' + d.score : '') + (d.feedback ? '. ' + d.feedback : '');
+                resultEl.className = 'submit-result ' + (d.passed ? 'success' : 'error');
+                if (d.passed) {
+                  var card = form.closest('.flag-card');
+                  var header = card && card.querySelector('.flag-header');
+                  if (header && !header.querySelector('.flag-badge')) {
+                    var badge = document.createElement('span');
+                    badge.className = 'flag-badge';
+                    badge.textContent = 'Unlocked';
+                    header.appendChild(badge);
+                  }
+                  var afterPass = card && card.querySelector('.js-after-pass');
+                  if (afterPass) afterPass.style.display = 'block';
+                  form.style.display = 'none';
+                }
+              } else {
+                resultEl.textContent = (res.data && res.data.detail) ? res.data.detail : 'Submission failed.';
+                resultEl.className = 'submit-result error';
+              }
+            })
+            .catch(function() {
+              btn.disabled = false;
+              resultEl.textContent = 'Request failed.';
+              resultEl.className = 'submit-result error';
+            });
+        });
+      });
+    })();
+  </script>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container" style="max-width: 480px;">
+    <div class="page-head">
+      <h1>Team registered</h1>
+      <p>Your team is signed up for Momentum 2026 – Datathon, IIFT Kolkata.</p>
+    </div>
+    <div class="card">
+      <p style="margin: 0 0 1rem 0;">We've sent a welcome email to all four members. Each member can sign in with their <strong style="color: var(--text);">email</strong> and your <strong style="color: var(--text);">team password</strong>.</p>
+      <a href="{% url 'login' %}" class="btn btn-primary">Sign in now</a>
+    </div>
+  </div>
+{% endblock %}

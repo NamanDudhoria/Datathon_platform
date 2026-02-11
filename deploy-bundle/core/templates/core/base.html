@@ -1,0 +1,68 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Momentum 2026 – Datathon{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{% static 'core/style.css' %}" />
+    {% block extra_css %}{% endblock %}
+  </head>
+  <body{% block body_attrs %}{% endblock %}>
+    <header class="site-header">
+      <div class="inner">
+        <a href="/" class="site-logo">
+          <img src="{% static 'core/Indian_Institute_of_Foreign_Trade_logo.png' %}" alt="IIFT Kolkata" />
+          <span>Momentum 2026</span>
+        </a>
+        <nav class="site-nav">
+          <a href="/" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Home</a>
+          <a href="/flags/" {% if request.resolver_match.url_name == 'flags' %}class="active"{% endif %}>Flags</a>
+          <a href="/progress/" {% if request.resolver_match.url_name == 'progress_flags' %}class="active"{% endif %}>Progress</a>
+          <a href="/datasets/" {% if request.resolver_match.url_name == 'dataset_list' %}class="active"{% endif %}>Datasets</a>
+          <a href="/code/" {% if request.resolver_match.url_name == 'code' %}class="active"{% endif %}>Code</a>
+          <a href="/resources/" {% if request.resolver_match.url_name == 'resources' %}class="active"{% endif %}>Resources</a>
+          <a href="/admin/">Admin</a>
+        </nav>
+      </div>
+    </header>
+    <main {% block main_attrs %}class="inner-page"{% endblock %}>
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+      <div class="inner">
+        <p><strong>Momentum 2026</strong> – Datathon · IIFT Kolkata</p>
+        <p class="cta">Ready to test how you think with data?</p>
+      </div>
+    </footer>
+    {% block extra_js %}
+    {% if request.user.is_authenticated %}
+    <script>
+    (function() {
+      var focusUrl = '/api/monitoring/focus/';
+      function getCookie(name) {
+        var v = document.cookie.match('(?:^|;)\\s*' + name + '=([^;]*)');
+        return v ? v.pop() : '';
+      }
+      function sendFocus(isFocused) {
+        var payload = { is_focused: isFocused, page_url: location.href, page_title: document.title || '' };
+        fetch(focusUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+          body: JSON.stringify(payload),
+        }).catch(function() {});
+      }
+      document.addEventListener('visibilitychange', function() {
+        sendFocus(!document.hidden);
+      });
+      if (document.visibilityState === 'visible') sendFocus(true);
+    })();
+    </script>
+    {% endif %}
+    {% endblock %}
+  </body>
+</html>

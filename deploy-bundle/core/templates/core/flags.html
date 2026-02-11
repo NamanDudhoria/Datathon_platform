@@ -1,0 +1,162 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Flags</h1>
+      <p>Unlock flags by completing each step. Each flag has its own submission below.</p>
+    </div>
+    <div class="alert alert-warning"><strong>No ChatGPT or other AI assistants.</strong> Use only this platform, Google Colab, or Jupyter.</div>
+
+    <div class="flags-list">
+      {% for f in flags %}
+      <article class="flag-card" data-flag="{{ f.code }}">
+        <div class="flag-header">
+          <h3>🚩 Flag {{ f.order }}: {{ f.name }}</h3>
+          {% if f.achieved %}<span class="flag-badge">Unlocked</span>{% endif %}
+        </div>
+        <div class="flag-task-desc">
+          {% if f.desc %}
+          <p class="flag-task-intro"><strong>Task:</strong> {{ f.desc.task }}</p>
+          {% if f.desc.bullets %}
+          <ul class="flag-task-bullets">
+            {% for item in f.desc.bullets %}
+            <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if f.desc.footer %}<p class="flag-task-footer">{{ f.desc.footer }}</p>{% endif %}
+          <p class="flag-format-note"><strong>Format:</strong> {{ f.desc.format_note }}</p>
+          {% else %}
+          <p class="flag-desc">Submit your response for this flag (text or JSON).</p>
+          {% endif %}
+        </div>
+
+        {% if f.achieved %}
+        <p class="flag-cleared-msg">Flag unlocked. No further submission needed.</p>
+        {% else %}
+        <div class="flag-cleared-msg js-after-pass" style="display:none;">Flag unlocked. No further submission needed.</div>
+        <form class="flag-submit-form" data-flag="{{ f.code }}" action="#" method="post">
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="payload-{{ f.code }}">Your submission for this flag (text or JSON)</label>
+            <textarea id="payload-{{ f.code }}" name="payload" rows="4" placeholder="Paste your response, summary, or JSON (e.g. {\"text\": \"...\"})"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-submit">Submit for this flag</button>
+          <p class="retry-note">You can retry as many times as needed until the flag is cleared.</p>
+          <div class="submit-result" id="result-{{ f.code }}" aria-live="polite"></div>
+        </form>
+        {% endif %}
+      </article>
+      {% empty %}
+      <p>No flags configured for the active event.</p>
+      {% endfor %}
+    </div>
+
+    <p class="page-cta"><a href="/progress/">View your progress →</a> <a href="/code/">Code (Colab/Jupyter)</a></p>
+  </div>
+
+    <script>
+    (function() {
+      function getCookie(name) {
+        const v = document.cookie.match('(?:^|;)\\s*' + name + '=([^;]*)');
+        return v ? v.pop() : '';
+      }
+      const csrf = getCookie('csrftoken');
+
+      // Load latest submission status per flag so admin feedback/approval is visible on refresh
+      function renderSubmissionResult(resultEl, d, isPassed) {
+        if (!resultEl || !d) return;
+        var msg = (isPassed ? '✓ Passed' : (d.status === 'pending' ? '⏳ Pending review' : '✗ Not passed'));
+        if (d.score != null) msg += ' — Score: ' + d.score;
+        if (d.feedback) msg += '. ' + d.feedback;
+        resultEl.textContent = msg;
+        resultEl.className = 'submit-result ' + (isPassed ? 'success' : (d.status === 'pending' ? '' : 'error'));
+        resultEl.style.display = 'block';
+      }
+      function applyPassedState(card) {
+        if (!card) return;
+        var header = card.querySelector('.flag-header');
+        if (header && !header.querySelector('.flag-badge')) {
+          var badge = document.createElement('span');
+          badge.className = 'flag-badge';
+          badge.textContent = 'Unlocked';
+          header.appendChild(badge);
+        }
+        var afterPass = card.querySelector('.js-after-pass');
+        if (afterPass) afterPass.style.display = 'block';
+        var form = card.querySelector('.flag-submit-form');
+        if (form) form.style.display = 'none';
+      }
+      fetch('/api/flags/submissions/', { method: 'GET', credentials: 'same-origin' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data || !data.submissions || !data.submissions.length) return;
+          var byCode = {};
+          data.submissions.forEach(function(s) {
+            if (!byCode[s.flag_code] || new Date(s.created_at) > new Date(byCode[s.flag_code].created_at))
+              byCode[s.flag_code] = s;
+          });
+          Object.keys(byCode).forEach(function(code) {
+            var s = byCode[code];
+            var card = document.querySelector('.flag-card[data-flag="' + code + '"]');
+            if (!card) return;
+            var resultEl = document.getElementById('result-' + code);
+            var isPassed = s.status === 'passed';
+            if (isPassed) applyPassedState(card);
+            else if (resultEl) {
+              renderSubmissionResult(resultEl, s, false);
+            }
+          });
+        })
+        .catch(function() {});
+
+      document.querySelectorAll('.flag-submit-form').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+          e.preventDefault();
+          const code = form.dataset.flag;
+          const ta = form.querySelector('textarea[name="payload"]');
+          const resultEl = document.getElementById('result-' + code);
+          const btn = form.querySelector('button[type="submit"]');
+          if (!ta || !resultEl) return;
+          let payload = {};
+          const raw = (ta.value || '').trim();
+          if (raw.startsWith('{')) {
+            try { payload = JSON.parse(raw); } catch (err) { payload = { text: raw }; }
+          } else {
+            payload = { text: raw };
+          }
+          resultEl.textContent = 'Submitting… (please wait — only one submission is scored at a time)';
+          resultEl.className = 'submit-result';
+          btn.disabled = true;
+          fetch('/api/flags/' + encodeURIComponent(code) + '/submit/', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify(payload),
+          })
+            .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
+            .then(function(res) {
+              btn.disabled = false;
+              if (res.ok && res.data) {
+                const d = res.data;
+                var msg = d.passed ? '✓ Passed' : (d.score == null ? '⏳ Pending review' : '✗ Not passed');
+                if (d.score != null) msg += ' — Score: ' + d.score;
+                if (d.feedback) msg += '. ' + d.feedback;
+                resultEl.textContent = msg;
+                resultEl.className = 'submit-result ' + (d.passed ? 'success' : (d.score == null ? '' : 'error'));
+                if (d.passed) applyPassedState(form.closest('.flag-card'));
+              } else {
+                resultEl.textContent = (res.data && res.data.detail) ? res.data.detail : 'Submission failed.';
+                resultEl.className = 'submit-result error';
+              }
+            })
+            .catch(function() {
+              btn.disabled = false;
+              resultEl.textContent = 'Request failed.';
+              resultEl.className = 'submit-result error';
+            });
+        });
+      });
+    })();
+  </script>
+{% endblock %}

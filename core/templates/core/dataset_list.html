@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Datasets</h1>
+      <p>Download the competition datasets. Downloads are enabled after the release time (9:00 AM IST on the day).</p>
+    </div>
+    {% if release_message %}
+    <div class="alert alert-info"><strong>{{ release_message }}</strong></div>
+    {% endif %}
+    <ul class="ds-list">
+      {% for ds in datasets %}
+      <li>
+        <a href="{% url 'dataset_download' filename=ds.filename %}">{{ ds.label }}</a>
+        <span class="filename">({{ ds.filename }})</span>
+      </li>
+      {% empty %}
+      <p style="color: var(--text-muted);">No datasets available yet.</p>
+      {% endfor %}
+    </ul>
+  </div>
+{% endblock %}

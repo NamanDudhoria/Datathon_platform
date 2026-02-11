@@ -1,0 +1,60 @@
+{% extends "core/base.html" %}
+{% block content %}
+  <h2>Participant Workspace</h2>
+  <p style="margin-bottom: 1em;">One notebook per team; all submissions and flags are for your team. Any team member can edit in Colab and submit here.</p>
+  <p style="margin-bottom: 1em; padding: 6px 10px; background: #fff3cd; border: 1px solid #c48700; border-radius: 4px;"><strong>No ChatGPT or other AI assistants.</strong> Use only this platform and Google Colab. Use of ChatGPT or other external sites is prohibited.</p>
+  <p style="margin-bottom: 1em; padding: 6px 10px; background: #e7f3ff; border: 1px solid #0d6efd; border-radius: 4px;"><strong>Code runs in Google Colab only.</strong> There is no in-website notebook. Download your team notebook, open Google Colab, and upload it there (File → Upload notebook). You may switch between this site and Colab freely.</p>
+  <div id="participant-root">
+    <p id="team-status">Loading…</p>
+    <div id="team-actions" style="display:none; margin: 1em 0;">
+      <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Google Colab</a>
+      <a href="/api/team/notebook/download/" id="download-notebook" class="btn" download>Download team notebook (.ipynb)</a>
+      <span style="margin-left: 1em;"></span>
+      <a href="/api/team/7pm-zip/" id="download-7pm" class="btn" download style="display:none;">Download 7 PM IST backup (ZIP)</a>
+      <p id="colab-steps" style="margin-top: 1em; color: #333;">
+        <strong>Steps:</strong> 1) Click “Open Google Colab” (new tab). 2) In Colab: <strong>File → Upload notebook</strong> and choose the file you downloaded above. 3) Run and edit there; return here to submit flags.
+      </p>
+      <p id="7pm-info" style="margin-top: 0.5em; color: #666; font-size: 0.9em;"></p>
+    </div>
+  </div>
+
+  <style>
+    .btn { display: inline-block; padding: 8px 14px; margin-right: 8px; margin-bottom: 8px; background: #007bff; color: #fff; text-decoration: none; border-radius: 4px; }
+    .btn:hover { background: #0056b3; color: #fff; }
+    .btn-primary { background: #0d6efd; font-weight: 600; }
+    .btn-primary:hover { background: #0b5ed7; }
+  </style>
+
+  <script>
+    (function() {
+      function api(path, options) {
+        const opts = Object.assign({
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' }
+        }, options);
+        if (options && options.body && typeof options.body === 'object' && !(options.body instanceof FormData))
+          opts.body = JSON.stringify(options.body);
+        return fetch('/api' + path, opts).then(r => r.json().catch(() => ({})));
+      }
+      const statusEl = document.getElementById('team-status');
+      const actionsEl = document.getElementById('team-actions');
+      const download7pmEl = document.getElementById('download-7pm');
+      const info7pmEl = document.getElementById('7pm-info');
+      function set7pmInfo() {
+        info7pmEl.textContent = 'At 7:00 PM IST, a backup ZIP (datasets + your team notebook) is generated. Download it from the button above when available.';
+        fetch('/api/team/7pm-zip/', { credentials: 'same-origin' }).then(r => {
+          if (r.ok) download7pmEl.style.display = 'inline-block';
+        });
+      }
+      api('/team/current/').then(data => {
+        if (data.detail) {
+          statusEl.textContent = data.detail;
+          return;
+        }
+        statusEl.textContent = 'Team: ' + (data.name || '') + ' (' + (data.event_name || '') + ')';
+        actionsEl.style.display = 'block';
+        set7pmInfo();
+      });
+    })();
+  </script>
+{% endblock %}
